@@ -2,10 +2,12 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Camera } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { BarcodeScanner } from "@/components/scanner/barcode-scanner";
 import { createProduct } from "../actions";
 import type { Product } from "@/lib/catalog";
 
@@ -19,6 +21,8 @@ export function NewProductForm({
   const [unitType, setUnitType] = useState<"each" | "repack" | "loose_pack">("each");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [barcode, setBarcode] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
 
@@ -51,7 +55,35 @@ export function NewProductForm({
         </div>
         <div className={row}>
           <Label htmlFor="barcode">Barcode (optional)</Label>
-          <Input id="barcode" name="barcode" placeholder="6001234567890" />
+          <div className="flex items-center gap-2">
+            <Input
+              id="barcode"
+              name="barcode"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              placeholder="6001234567890"
+              className="flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => setScannerOpen((v) => !v)}
+              className={`h-10 w-10 flex-shrink-0 flex items-center justify-center rounded-full border hairline transition-colors ${scannerOpen ? "accent-bg" : "hover:surface"}`}
+              aria-label="Scan barcode"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+          </div>
+          {scannerOpen && (
+            <div className="mt-2">
+              <BarcodeScanner
+                onDetected={(code) => {
+                  setBarcode(code);
+                  setScannerOpen(false);
+                }}
+                onClose={() => setScannerOpen(false)}
+              />
+            </div>
+          )}
         </div>
         <div className={row}>
           <Label htmlFor="category">Category</Label>

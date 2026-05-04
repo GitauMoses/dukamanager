@@ -1,7 +1,7 @@
 export const revalidate = 300;
 
 import Link from "next/link";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight, Plus, PackagePlus, Package } from "lucide-react";
 import { listProducts } from "@/lib/catalog";
 import { formatKES, marginPercent } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
@@ -11,32 +11,32 @@ export default async function StockPage() {
   const items = await listProducts();
 
   return (
-    <div className="pt-6 md:pt-12 space-y-10">
-      <header className="flex items-end justify-between gap-6">
+    <div className="pt-6 md:pt-12 space-y-8">
+      {/* Header — stacks nicely on mobile */}
+      <header className="space-y-4">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted mb-2">Catalog</p>
-          <h1 className="display text-5xl md:text-6xl tracking-tightest">
-            Stock<em>.</em>
-          </h1>
+          <p className="text-[11px] uppercase tracking-[0.22em] text-muted mb-1">Catalog</p>
+          <h1 className="display text-5xl md:text-6xl tracking-tightest">Stock<em>.</em></h1>
         </div>
-        <div className="flex gap-2">
+        {/* Action buttons — full-width row on mobile */}
+        <div className="flex gap-2 flex-wrap">
+          <Link
+            href="/stock/new"
+            className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl accent-bg px-5 text-sm font-medium"
+          >
+            <Plus className="h-4 w-4" /> New product
+          </Link>
           <Link
             href="/stock/restock"
-            className="inline-flex h-10 items-center gap-2 rounded-full border hairline px-5 text-sm hover:surface transition-colors"
+            className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl border hairline px-5 text-sm hover:surface transition-colors"
           >
-            Restock
+            <PackagePlus className="h-4 w-4" /> Restock
           </Link>
           <Link
             href="/stock/repack"
-            className="inline-flex h-10 items-center gap-2 rounded-full border hairline px-5 text-sm hover:surface transition-colors"
+            className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl border hairline px-5 text-sm hover:surface transition-colors"
           >
-            Repack
-          </Link>
-          <Link
-            href="/stock/new"
-            className="inline-flex h-10 items-center gap-2 rounded-full accent-bg px-5 text-sm font-medium"
-          >
-            <Plus className="h-4 w-4" /> New
+            <Package className="h-4 w-4" /> Repack
           </Link>
         </div>
       </header>
@@ -55,44 +55,59 @@ export default async function StockPage() {
           }
         />
       ) : (
-        <div className="hairline-t">
-          {items.map((p) => {
-            const low =
-              p.lowStockThreshold != null && p.stockQty <= p.lowStockThreshold;
-            const margin = marginPercent(p.priceCents, p.costCents);
-            return (
-              <Link
-                key={p.id}
-                href={`/stock/${p.id}`}
-                className="grid grid-cols-12 items-center gap-3 hairline-b px-1 py-4 hover:bg-[var(--bg-elev)] transition-colors"
-              >
-                <div className="col-span-6 md:col-span-5 min-w-0">
-                  <p className="truncate font-medium">{p.name}</p>
-                  <p className="text-xs text-muted truncate">
-                    {p.category} · {p.sku}
-                  </p>
-                </div>
-                <div className="col-span-3 md:col-span-2 text-right num text-sm">
-                  {p.stockQty}
-                  {low && (
-                    <Badge variant="warn" className="ml-2 hidden md:inline-flex">
-                      Low
-                    </Badge>
-                  )}
-                </div>
-                <div className="hidden md:block md:col-span-2 text-right num text-sm text-muted">
-                  {formatKES(p.costCents)}
-                </div>
-                <div className="col-span-3 md:col-span-2 text-right num text-sm">
-                  {formatKES(p.priceCents)}
-                </div>
-                <div className="hidden md:block md:col-span-1 text-right num text-xs text-muted">
-                  {margin}%
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        <>
+          {/* Column headers — desktop only */}
+          <div className="hidden md:grid grid-cols-12 gap-3 text-[11px] uppercase tracking-[0.18em] text-muted px-1 pb-1 hairline-b">
+            <div className="col-span-5">Product</div>
+            <div className="col-span-2 text-right">Stock</div>
+            <div className="col-span-2 text-right">Cost</div>
+            <div className="col-span-2 text-right">Price</div>
+            <div className="col-span-1 text-right">Margin</div>
+          </div>
+          <div className="hairline-t">
+            {items.map((p) => {
+              const low = p.lowStockThreshold != null && p.stockQty <= p.lowStockThreshold;
+              const margin = marginPercent(p.priceCents, p.costCents);
+              return (
+                <Link
+                  key={p.id}
+                  href={`/stock/${p.id}`}
+                  className="flex md:grid md:grid-cols-12 items-center gap-3 hairline-b px-1 py-4 hover:bg-[var(--bg-elev)] active:bg-[var(--bg-elev)] transition-colors"
+                >
+                  {/* Name + category — takes all remaining space on mobile */}
+                  <div className="flex-1 min-w-0 md:col-span-5">
+                    <p className="truncate font-medium text-sm">{p.name}</p>
+                    <p className="text-xs text-muted truncate mt-0.5">{p.category}</p>
+                  </div>
+
+                  {/* Mobile: qty + price side by side, low badge inline */}
+                  <div className="flex items-center gap-3 md:hidden">
+                    <div className="text-right">
+                      <p className="num text-sm font-medium">{p.stockQty}</p>
+                      {low && <Badge variant="warn" className="text-[10px] px-1.5 py-0">Low</Badge>}
+                    </div>
+                    <p className="num text-sm font-semibold w-16 text-right">{formatKES(p.priceCents)}</p>
+                  </div>
+
+                  {/* Desktop columns */}
+                  <div className="hidden md:block md:col-span-2 text-right num text-sm">
+                    {p.stockQty}
+                    {low && <Badge variant="warn" className="ml-2">Low</Badge>}
+                  </div>
+                  <div className="hidden md:block md:col-span-2 text-right num text-sm text-muted">
+                    {formatKES(p.costCents)}
+                  </div>
+                  <div className="hidden md:block md:col-span-2 text-right num text-sm">
+                    {formatKES(p.priceCents)}
+                  </div>
+                  <div className="hidden md:block md:col-span-1 text-right num text-xs text-muted">
+                    {margin}%
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
