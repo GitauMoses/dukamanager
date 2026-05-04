@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #f1ebd8;
+    --bg-elev: #f8f4ea;
+    --fg: #10160f;
+    --fg-muted: #5b6862;
+    --hairline: rgba(16, 22, 15, 0.1);
+    --accent: #d4f227;
+    --accent-fg: #10160f;
+  }
+
+  html.dark {
+    --bg: #0a0f0a;
+    --bg-elev: #10160f;
+    --fg: #f1ebd8;
+    --fg-muted: #8a958d;
+    --hairline: rgba(241, 235, 216, 0.08);
+    --accent: #d4f227;
+    --accent-fg: #0a0f0a;
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--fg);
+  }
+
+  body {
+    @apply min-h-dvh font-sans antialiased;
+    /* subtle grain — invisible at first glance, gives surfaces texture */
+    background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.025 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+
+  /* Numbers: tabular always, mono in display contexts */
+  .num,
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Editorial display — paired serif italics */
+  .display {
+    @apply font-serif tracking-tightest;
+    font-feature-settings: "ss01", "liga";
+  }
+}
+
+@layer utilities {
+  .hairline {
+    border-color: var(--hairline);
+  }
+  .hairline-b {
+    border-bottom: 1px solid var(--hairline);
+  }
+  .hairline-t {
+    border-top: 1px solid var(--hairline);
+  }
+  .hairline-r {
+    border-right: 1px solid var(--hairline);
+  }
+  .surface {
+    background: var(--bg-elev);
+  }
+  .text-muted {
+    color: var(--fg-muted);
+  }
+  .accent-bg {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .accent-fg {
+    color: var(--accent);
+  }
+}
