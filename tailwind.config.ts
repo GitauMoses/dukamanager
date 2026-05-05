@@ -49,6 +49,15 @@ const config: Config = {
       letterSpacing: {
         tightest: "-0.04em",
       },
+      keyframes: {
+        scan: {
+          "0%, 100%": { top: "4px" },
+          "50%": { top: "calc(100% - 4px)" },
+        },
+      },
+      animation: {
+        scan: "scan 2s ease-in-out infinite",
+      },
     },
   },
   plugins: [],
