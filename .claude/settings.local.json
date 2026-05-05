@@ -58,7 +58,8 @@
       "Bash(vercel --prod --yes)",
       "Bash(vercel env *)",
       "Bash(npx next *)",
-      "Bash(findstr /i \"error compiled failed type\")"
+      "Bash(findstr /i \"error compiled failed type\")",
+      "Bash(node -e \"require\\('./src/app/\\(app\\)/customers/actions.ts'\\)\")"
     ]
   }
 }

@@ -1,11 +1,9 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { mpesaAgentTransactions, customers } from "@/db/schema";
-import { CACHE_TAGS } from "@/lib/cache-tags";
 
 const txSchema = z.object({
   type: z.enum(["deposit", "withdrawal"]),
@@ -28,5 +26,4 @@ export async function recordAgentTransaction(payload: unknown) {
     mpesaCode: data.mpesaCode,
     note: data.note,
   });
-  revalidateTag(CACHE_TAGS.agentTx);
 }

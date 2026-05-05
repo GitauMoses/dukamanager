@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -16,7 +15,6 @@ import {
   saleItems,
   familyConsumptionItems,
 } from "@/db/schema";
-import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
   weightedAvgCostCents,
   allocateRepackCost,
@@ -71,8 +69,6 @@ export async function createProduct(formData: FormData) {
     repackWeightGrams: parsed.repackWeightGrams ?? null,
     piecesPerPack: parsed.piecesPerPack ?? null,
   });
-
-  revalidateTag(CACHE_TAGS.catalog);
   redirect("/stock");
 }
 
@@ -107,8 +103,6 @@ export async function updateProduct(formData: FormData) {
       updatedAt: new Date(),
     })
     .where(eq(products.id, data.id));
-  revalidateTag(CACHE_TAGS.catalog);
-  revalidateTag(CACHE_TAGS.catalogProduct(data.id));
 }
 
 // ──────────────────────────────────────────────────────────
@@ -203,8 +197,6 @@ export async function recordRestock(payload: unknown) {
       });
     }
   }
-
-  revalidateTag(CACHE_TAGS.catalog);
 }
 
 // ──────────────────────────────────────────────────────────
@@ -315,8 +307,6 @@ export async function recordRepack(payload: unknown) {
       note: `Repack from ${parent.name}`,
     });
   }
-
-  revalidateTag(CACHE_TAGS.catalog);
 }
 
 // ──────────────────────────────────────────────────────────
@@ -353,7 +343,6 @@ export async function deleteProduct(formData: FormData) {
   await db.delete(familyConsumptionItems).where(eq(familyConsumptionItems.productId, id));
   // Finally delete the product
   await db.delete(products).where(eq(products.id, id));
-  revalidateTag(CACHE_TAGS.catalog);
   redirect("/stock");
 }
 
@@ -378,6 +367,4 @@ export async function adjustStock(formData: FormData) {
     costCentsAtTime: p.costCents,
     note: data.note,
   });
-  revalidateTag(CACHE_TAGS.catalog);
-  revalidateTag(CACHE_TAGS.catalogProduct(data.productId));
 }

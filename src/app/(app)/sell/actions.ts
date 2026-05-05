@@ -1,11 +1,9 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { eq, sql, and, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { sales, saleItems, payments, products, stockMovements } from "@/db/schema";
-import { CACHE_TAGS } from "@/lib/cache-tags";
 
 const saleItemSchema = z.object({
   productId: z.string().uuid(),
@@ -154,12 +152,9 @@ export async function createSale(payload: unknown) {
     });
   }
 
-  revalidateTag(CACHE_TAGS.catalog);
-  revalidateTag(CACHE_TAGS.sales);
   // If this was a credit sale, bust the customer's cached page so it reflects immediately
   if (data.customerId) {
-    revalidateTag(CACHE_TAGS.customers);
-    revalidateTag(CACHE_TAGS.customer(data.customerId));
+    // customer page reloads via client fetch — no revalidateTag needed
   }
 
   return { id: sale.id, duplicate: false, profitCents: expectedProfit, totalCents: subtotal };
@@ -183,8 +178,7 @@ export async function deleteSale(payload: { saleId: string }) {
   await db.delete(payments).where(eq(payments.saleId, saleId));
   await db.delete(stockMovements).where(eq(stockMovements.referenceId, saleId));
   await db.delete(sales).where(eq(sales.id, saleId));
-  revalidateTag(CACHE_TAGS.catalog);
-  revalidateTag(CACHE_TAGS.sales);
+
 }
 
 // Confirm an M-PESA payment manually
@@ -220,5 +214,4 @@ export async function confirmMpesaPayment(payload: unknown) {
       }
     }
   }
-  revalidateTag(CACHE_TAGS.sales);
 }

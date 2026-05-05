@@ -1,11 +1,9 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { familyConsumptions, familyConsumptionItems, products, stockMovements } from "@/db/schema";
-import { CACHE_TAGS } from "@/lib/cache-tags";
 
 const itemSchema = z.object({
   productId: z.string().uuid(),
@@ -49,6 +47,5 @@ export async function recordFamilyConsumption(payload: unknown) {
       note: `Family: ${data.consumedBy}`,
     });
   }
-  revalidateTag(CACHE_TAGS.catalog);
-  revalidateTag(CACHE_TAGS.family);
+
 }

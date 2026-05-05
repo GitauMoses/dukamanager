@@ -1,12 +1,10 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { eq, and, lte, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { customers, payments, sales } from "@/db/schema";
-import { CACHE_TAGS } from "@/lib/cache-tags";
 
 const customerSchema = z.object({
   name: z.string().min(1),
@@ -34,7 +32,6 @@ export async function createCustomer(formData: FormData) {
       note: data.note,
     })
     .returning({ id: customers.id });
-  revalidateTag(CACHE_TAGS.customers);
   redirect(`/customers/${c.id}`);
 }
 
@@ -44,7 +41,6 @@ export async function quickCreateCustomer(name: string): Promise<{ id: string; n
     .insert(customers)
     .values({ name: name.trim(), isCreditCustomer: true })
     .returning({ id: customers.id, name: customers.name, alias: customers.alias });
-  revalidateTag(CACHE_TAGS.customers);
   return c;
 }
 
@@ -55,8 +51,6 @@ export async function updateCustomer(formData: FormData) {
     .update(customers)
     .set({ ...data, updatedAt: new Date() })
     .where(eq(customers.id, id));
-  revalidateTag(CACHE_TAGS.customers);
-  revalidateTag(CACHE_TAGS.customer(id));
 }
 
 // Record a credit repayment — applied FIFO to oldest unpaid sales
@@ -139,7 +133,5 @@ export async function recordRepayment(payload: unknown) {
     });
   }
 
-  revalidateTag(CACHE_TAGS.customers);
-  revalidateTag(CACHE_TAGS.customer(data.customerId));
-  revalidateTag(CACHE_TAGS.sales);
+  // No revalidateTag needed — all pages are client-driven and reload via fetch()
 }
