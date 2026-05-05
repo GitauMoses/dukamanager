@@ -48,6 +48,8 @@ export function SellScreen({
   const [success, setSuccess] = useState<{ profit: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<Tab>("products");
+  const [addedToast, setAddedToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [quickName, setQuickName] = useState("");
   const [quickPending, setQuickPending] = useState(false);
 
@@ -67,23 +69,30 @@ export function SellScreen({
     .filter((p) => !recentIds.includes(p.id) && p.stockQty > 0)
     .slice(0, 12);
 
-  function addToCart(product: Product) {
+  function showToast(name: string) {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setAddedToast(name);
+    toastTimer.current = setTimeout(() => setAddedToast(null), 2000);
+  }
+
+  function addToCart(product: Product, fromScan = false) {
     setCart((prev) => {
       const existing = prev.find((i) => i.id === product.id);
       if (existing) return prev.map((i) => i.id === product.id ? { ...i, qty: i.qty + 1 } : i);
       return [...prev, { ...product, qty: 1 }];
     });
     setQuery("");
+    if (fromScan) showToast(product.name);
   }
 
   function handleBarcodeDetected(barcode: string) {
     const product = products.find((p) => p.barcode === barcode);
+    setScannerOpen(false);
     if (product) {
-      addToCart(product);
+      addToCart(product, true);
       try { new Audio("/tick.mp3").play(); } catch {}
     } else {
       setQuery(barcode);
-      setScannerOpen(false);
     }
   }
 
@@ -614,6 +623,14 @@ export function SellScreen({
               <ChevronRight className="h-4 w-4" />
             </div>
           </button>
+        </div>
+      )}
+
+      {/* ── Product added toast ── */}
+      {addedToast && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9998] flex items-center gap-3 bg-[var(--fg)] text-[var(--bg)] px-5 py-3 rounded-full shadow-xl text-sm font-medium animate-in fade-in slide-in-from-top-2 duration-200">
+          <span className="text-[#d4f227] font-bold text-base">✓</span>
+          <span>{addedToast} added to cart</span>
         </div>
       )}
 
