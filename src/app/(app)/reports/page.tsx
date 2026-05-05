@@ -3,7 +3,7 @@ import { formatKES } from "@/lib/money";
 import { RevenueChart } from "../revenue-chart";
 import { SalesList } from "./sales-list";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
   const [sparkData30, topProducts, creditBalances, recentSales] = await Promise.all([

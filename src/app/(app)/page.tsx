@@ -4,8 +4,7 @@ import { formatKES } from "@/lib/money";
 import { format } from "date-fns";
 import { getTodayStats, getDailyRevenue, getTopProducts } from "@/lib/analytics";
 
-// Revalidate at most every 60 s — sales mutations call revalidateTag anyway
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 import { RevenueChart } from "./revenue-chart";
 
 export default async function DashboardPage() {

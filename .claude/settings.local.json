@@ -52,7 +52,12 @@
       "Bash(taskkill /F /IM node.exe)",
       "Bash(git init *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(vercel --prod --yes --env 'DATABASE_URL=postgresql://neondb_owner:npg_4ouynW8VpIAX@ep-wandering-shadow-amx3bml4-pooler.c-5.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require' --env AUTH_SECRET=LT93UOPAQfTz7yhXp6sipPOtuSFDEfHAFHnJmGj28Cs= --env AUTH_TRUST_HOST=true --env APP_TIMEZONE=Africa/Nairobi)",
+      "Bash(npm uninstall *)",
+      "Bash(vercel --prod --yes)",
+      "Bash(vercel env *)",
+      "Bash(npx next *)"
     ]
   }
 }
