@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Camera, X } from "lucide-react";
 
 interface Props {
   onDetected: (barcode: string) => void;
@@ -13,7 +13,7 @@ declare global {
   // eslint-disable-next-line no-var
   var BarcodeDetector: {
     new(opts?: { formats?: string[] }): {
-      detect(source: HTMLVideoElement): Promise<{ rawValue: string; format: string }[]>;
+      detect(source: HTMLImageElement | HTMLVideoElement | ImageBitmap): Promise<{ rawValue: string }[]>;
     };
     getSupportedFormats(): Promise<string[]>;
   };
@@ -24,311 +24,158 @@ const FORMATS = [
   "code_128", "code_39", "qr_code", "data_matrix",
 ];
 
-export function BarcodeScanner({ onDetected, onClose }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number>(0);
-  const [status, setStatus] = useState<"starting" | "scanning" | "error">("starting");
-  const [errorMsg, setErrorMsg] = useState("");
-  // Confirmation state (only shown when needed)
-  const [confirmCode, setConfirmCode] = useState<string | null>(null);
+// ─── Mobile: capture photo with native camera, decode with BarcodeDetector ───
+function MobileScanner({ onDetected, onClose }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<"idle" | "decoding" | "notfound" | "nosupport">("idle");
+  const [preview, setPreview] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
-
-  const stopStream = useCallback(() => {
-    cancelAnimationFrame(rafRef.current);
-    streamRef.current?.getTracks().forEach(t => t.stop());
-    streamRef.current = null;
+  useEffect(() => {
+    setMounted(true);
+    // Check BarcodeDetector support
+    if (!("BarcodeDetector" in window)) setState("nosupport");
   }, []);
 
-  const handleClose = useCallback(() => {
-    stopStream();
-    onClose();
-  }, [stopStream, onClose]);
+  const handleFile = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const fire = useCallback((code: string) => {
-    stopStream();
-    onDetected(code);
-  }, [stopStream, onDetected]);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    setState("decoding");
 
-  useEffect(() => {
-    if (!mounted) return;
-    let alive = true;
-
-    async function start() {
-      // Give the portal a frame to paint
-      await new Promise(r => requestAnimationFrame(r));
-      if (!alive) return;
-
+    try {
+      let supportedFormats = FORMATS;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width:  { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-        });
-        if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
-        streamRef.current = stream;
+        const sup = await globalThis.BarcodeDetector.getSupportedFormats();
+        supportedFormats = FORMATS.filter(f => sup.includes(f));
+      } catch {}
 
-        // Continuous autofocus if supported
-        const track = stream.getVideoTracks()[0];
-        try {
-          const caps = track.getCapabilities() as MediaTrackCapabilities & { focusMode?: string[] };
-          if (caps.focusMode?.includes("continuous")) {
-            await track.applyConstraints({
-              advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
-            });
-          }
-        } catch { /* camera may not support it */ }
+      const detector = new globalThis.BarcodeDetector({ formats: supportedFormats });
 
-        const vid = videoRef.current;
-        if (!vid) return;
-        vid.srcObject = stream;
-        await vid.play();
-        if (!alive) return;
-        setStatus("scanning");
+      // Decode from ImageBitmap for best quality
+      const bitmap = await createImageBitmap(file);
+      const results = await detector.detect(bitmap);
+      bitmap.close();
 
-        // ── Scan loop ─────────────────────────────────────────────
-        let lastCode = "";
-        let consecutiveCount = 0;
-        let totalScans = 0;
-        let scansSinceReset = 0;
-
-        if ("BarcodeDetector" in window) {
-          // Native Android / Chrome — fastest and most accurate
-          let supportedFormats = FORMATS;
-          try {
-            const sup = await globalThis.BarcodeDetector.getSupportedFormats();
-            supportedFormats = FORMATS.filter(f => sup.includes(f));
-          } catch {}
-          const detector = new globalThis.BarcodeDetector({ formats: supportedFormats });
-
-          // Throttle: run detection every ~150ms (not every frame)
-          let lastDetectAt = 0;
-
-          const tick = async () => {
-            if (!alive) return;
-            const now = Date.now();
-
-            if (vid.readyState >= 2 && now - lastDetectAt > 150) {
-              lastDetectAt = now;
-              try {
-                const results = await detector.detect(vid);
-                if (results.length > 0 && alive) {
-                  const code = results[0].rawValue;
-                  totalScans++;
-                  scansSinceReset++;
-
-                  if (code === lastCode) {
-                    consecutiveCount++;
-                  } else {
-                    lastCode = code;
-                    consecutiveCount = 1;
-                    scansSinceReset = 1;
-                  }
-
-                  // 2 consecutive identical reads → fire immediately, no confirmation
-                  if (consecutiveCount >= 2) {
-                    cancelAnimationFrame(rafRef.current);
-                    fire(code);
-                    return;
-                  }
-
-                  // 10 total scans without 2 consecutive matches → show confirmation
-                  // (prevents getting stuck on a busy background)
-                  if (totalScans >= 10) {
-                    cancelAnimationFrame(rafRef.current);
-                    setConfirmCode(code);
-                    return;
-                  }
-                }
-              } catch { /* ignore decode errors */ }
-            }
-
-            if (alive) rafRef.current = requestAnimationFrame(tick);
-          };
-          rafRef.current = requestAnimationFrame(tick);
-
-        } else {
-          // Fallback: ZXing (Safari / Firefox)
-          const { BrowserMultiFormatReader } = await import("@zxing/browser");
-          if (!alive) return;
-          const reader = new BrowserMultiFormatReader();
-
-          reader.decodeFromStream(stream, vid, (result) => {
-            if (!result || !alive) return;
-            const code = result.getText();
-            totalScans++;
-
-            if (code === lastCode) {
-              consecutiveCount++;
-            } else {
-              lastCode = code;
-              consecutiveCount = 1;
-            }
-
-            if (consecutiveCount >= 2) {
-              fire(code);
-            } else if (totalScans >= 10) {
-              setConfirmCode(code);
-            }
-          });
-        }
-
-      } catch (err: unknown) {
-        if (!alive) return;
-        const e = err as Error;
-        setStatus("error");
-        if (e.name === "NotAllowedError" || e.message?.includes("ermission")) {
-          setErrorMsg("Camera permission denied. Tap the lock icon in the browser address bar and allow camera, then reload.");
-        } else if (e.name === "NotFoundError") {
-          setErrorMsg("No camera found on this device.");
-        } else {
-          setErrorMsg(`Could not start camera: ${e.message ?? "unknown error"}`);
-        }
+      if (results.length > 0) {
+        URL.revokeObjectURL(url);
+        onDetected(results[0].rawValue);
+      } else {
+        setState("notfound");
       }
+    } catch {
+      setState("notfound");
     }
+  }, [onDetected]);
 
-    start();
-    return () => {
-      alive = false;
-      stopStream();
-    };
-  }, [mounted, fire, stopStream]);
-
-  const handleConfirm = useCallback(() => {
-    if (!confirmCode) return;
-    stopStream();
-    onDetected(confirmCode);
-    setConfirmCode(null);
-  }, [confirmCode, stopStream, onDetected]);
-
-  const handleRetry = useCallback(() => {
-    // Reset confirm, resume rAF loop
-    setConfirmCode(null);
-    // The loop already stopped — restart it by triggering a re-init
-    // Easiest: fire a synthetic re-mount via key change — but we can't here.
-    // Instead: restart rAF manually if stream still alive
-    const vid = videoRef.current;
-    if (!vid || !streamRef.current) return;
-
-    let lastCode = "";
-    let consecutiveCount = 0;
-    let totalScans = 0;
-    let lastDetectAt = 0;
-    let alive = true;
-
-    if ("BarcodeDetector" in window) {
-      const detector = new globalThis.BarcodeDetector({ formats: FORMATS });
-
-      const tick = async () => {
-        if (!alive) return;
-        const now = Date.now();
-        if (vid.readyState >= 2 && now - lastDetectAt > 150) {
-          lastDetectAt = now;
-          try {
-            const results = await detector.detect(vid);
-            if (results.length > 0) {
-              const code = results[0].rawValue;
-              totalScans++;
-              if (code === lastCode) consecutiveCount++;
-              else { lastCode = code; consecutiveCount = 1; }
-
-              if (consecutiveCount >= 2) { alive = false; cancelAnimationFrame(rafRef.current); fire(code); return; }
-              if (totalScans >= 10)      { alive = false; cancelAnimationFrame(rafRef.current); setConfirmCode(code); return; }
-            }
-          } catch {}
-        }
-        if (alive) rafRef.current = requestAnimationFrame(tick);
-      };
-      rafRef.current = requestAnimationFrame(tick);
-
-      return () => { alive = false; };
-    }
-  }, [fire]);
+  const retake = useCallback(() => {
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(null);
+    setState("idle");
+    // Reset input so same file triggers onChange again
+    if (inputRef.current) inputRef.current.value = "";
+    setTimeout(() => inputRef.current?.click(), 50);
+  }, [preview]);
 
   if (!mounted) return null;
 
   const overlay = (
     <div
-      className="fixed inset-0 z-[9999] bg-black flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[9999] flex flex-col bg-[#0a0f0a]"
       style={{ isolation: "isolate" }}
     >
-      {/* Raw video — fills entire screen */}
-      <video
-        ref={videoRef}
-        muted
-        playsInline
-        autoPlay
-        className="absolute inset-0 w-full h-full object-cover"
+      {/* Hidden native camera input */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleFile}
       />
 
-      {/* Starting */}
-      {status === "starting" && !confirmCode && (
-        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-          <p className="text-white text-sm animate-pulse bg-black/60 px-5 py-2.5 rounded-full">
-            Starting camera…
-          </p>
-        </div>
-      )}
+      {/* Content */}
+      <div className="flex-1 flex flex-col items-center justify-center gap-8 px-8 text-center">
 
-      {/* Scanning aim overlay */}
-      {status === "scanning" && !confirmCode && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-          <div className="absolute inset-0 bg-black/35" />
-          {/* Aim box */}
-          <div className="relative z-10" style={{ width: "82vw", height: 130 }}>
-            <div className="absolute inset-0 shadow-[0_0_0_100vmax_rgba(0,0,0,0.5)]" />
-            <span className="absolute top-0 left-0 h-8 w-8 border-t-[3px] border-l-[3px] border-[#d4f227] rounded-tl" />
-            <span className="absolute top-0 right-0 h-8 w-8 border-t-[3px] border-r-[3px] border-[#d4f227] rounded-tr" />
-            <span className="absolute bottom-0 left-0 h-8 w-8 border-b-[3px] border-l-[3px] border-[#d4f227] rounded-bl" />
-            <span className="absolute bottom-0 right-0 h-8 w-8 border-b-[3px] border-r-[3px] border-[#d4f227] rounded-br" />
-            <span className="absolute inset-x-2 h-0.5 bg-[#d4f227] animate-scan rounded-full shadow-[0_0_8px_2px_rgba(212,242,39,0.6)]" />
-          </div>
-          <p className="mt-5 text-white/70 text-sm z-10">Point barcode at the box · hold still</p>
-        </div>
-      )}
-
-      {/* Error */}
-      {status === "error" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 p-8 text-center z-10 bg-black/90">
-          <p className="text-white text-sm leading-relaxed">{errorMsg}</p>
-          <button type="button" onClick={handleClose} className="mt-2 text-sm underline text-white/60">Close</button>
-        </div>
-      )}
-
-      {/* Confirmation (only when 10 scans, no confident match) */}
-      {confirmCode && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center z-20 bg-black/80 gap-6 px-8">
-          <p className="text-white/60 text-xs uppercase tracking-widest">Best read — is this correct?</p>
-          <p className="font-mono text-3xl font-bold text-white tracking-wider text-center">{confirmCode}</p>
-          <div className="flex gap-3 w-full max-w-xs">
+        {/* Idle — prompt user to open camera */}
+        {state === "idle" && (
+          <>
+            <div className="h-24 w-24 rounded-full bg-white/10 flex items-center justify-center">
+              <Camera className="h-10 w-10 text-white" />
+            </div>
+            <div className="space-y-2">
+              <p className="text-white font-semibold text-lg">Scan barcode</p>
+              <p className="text-white/60 text-sm leading-relaxed">
+                Opens your camera. Point at the barcode, take a photo — we'll read it instantly.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={handleConfirm}
-              className="flex-1 py-4 rounded-2xl font-bold text-lg text-black active:scale-95 transition-transform"
+              onClick={() => inputRef.current?.click()}
+              className="w-full max-w-xs py-4 rounded-2xl font-bold text-lg text-black active:scale-95 transition-transform"
               style={{ backgroundColor: "#d4f227" }}
             >
-              ✓ Yes
+              Open camera
             </button>
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="flex-1 py-4 rounded-2xl border-2 border-white/40 text-white font-medium text-lg active:scale-95 transition-transform"
-            >
-              ↺ Retry
+          </>
+        )}
+
+        {/* Decoding */}
+        {state === "decoding" && (
+          <>
+            {preview && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="Scanning" className="w-full max-w-xs rounded-2xl object-contain max-h-64" />
+            )}
+            <p className="text-white animate-pulse text-base">Reading barcode…</p>
+          </>
+        )}
+
+        {/* Not found */}
+        {state === "notfound" && (
+          <>
+            {preview && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="No barcode found" className="w-full max-w-xs rounded-2xl object-contain max-h-64 opacity-60" />
+            )}
+            <div className="space-y-2">
+              <p className="text-white font-semibold">No barcode found</p>
+              <p className="text-white/60 text-sm">Make sure the barcode fills the frame and is in focus</p>
+            </div>
+            <div className="flex gap-3 w-full max-w-xs">
+              <button
+                type="button"
+                onClick={retake}
+                className="flex-1 py-4 rounded-2xl font-bold text-lg text-black"
+                style={{ backgroundColor: "#d4f227" }}
+              >
+                Try again
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* No BarcodeDetector support */}
+        {state === "nosupport" && (
+          <div className="space-y-4">
+            <p className="text-white font-semibold">Scanner not supported</p>
+            <p className="text-white/60 text-sm leading-relaxed">
+              Use Chrome on Android for barcode scanning, or type the barcode number manually.
+            </p>
+            <button type="button" onClick={onClose} className="text-sm underline text-white/50 mt-4">
+              Close
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Close */}
       <button
         type="button"
-        onClick={handleClose}
-        className="absolute top-4 right-4 z-30 h-12 w-12 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white"
+        onClick={onClose}
+        className="absolute top-4 right-4 z-30 h-12 w-12 rounded-full bg-white/10 flex items-center justify-center text-white"
       >
         <X className="h-5 w-5" />
       </button>
@@ -336,4 +183,114 @@ export function BarcodeScanner({ onDetected, onClose }: Props) {
   );
 
   return createPortal(overlay, document.body);
+}
+
+// ─── Desktop: live getUserMedia viewfinder (works great on PC) ───────────────
+function DesktopScanner({ onDetected, onClose }: Props) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number>(0);
+  const [status, setStatus] = useState<"starting" | "scanning" | "error">("starting");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const stopStream = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach(t => t.stop());
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    let lastCode = "";
+    let consecutive = 0;
+    let totalScans = 0;
+
+    async function start() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
+        streamRef.current = stream;
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); }
+        if (!alive) return;
+        setStatus("scanning");
+
+        if (!("BarcodeDetector" in window)) { setStatus("error"); setErrorMsg("BarcodeDetector not supported in this browser. Use Chrome."); return; }
+
+        let supported = FORMATS;
+        try { const s = await globalThis.BarcodeDetector.getSupportedFormats(); supported = FORMATS.filter(f => s.includes(f)); } catch {}
+        const detector = new globalThis.BarcodeDetector({ formats: supported });
+        let lastAt = 0;
+
+        const tick = async () => {
+          if (!alive) return;
+          const now = Date.now();
+          const vid = videoRef.current;
+          if (vid && vid.readyState >= 2 && now - lastAt > 150) {
+            lastAt = now;
+            try {
+              const res = await detector.detect(vid);
+              if (res.length > 0) {
+                const code = res[0].rawValue;
+                totalScans++;
+                if (code === lastCode) consecutive++; else { lastCode = code; consecutive = 1; }
+                if (consecutive >= 2) { cancelAnimationFrame(rafRef.current); stopStream(); onDetected(code); return; }
+              }
+            } catch {}
+          }
+          if (alive) rafRef.current = requestAnimationFrame(tick);
+        };
+        rafRef.current = requestAnimationFrame(tick);
+      } catch (err: unknown) {
+        if (!alive) return;
+        const e = err as Error;
+        setStatus("error");
+        setErrorMsg(e.name === "NotAllowedError" ? "Camera permission denied." : `Camera error: ${e.message}`);
+      }
+    }
+
+    start();
+    return () => { alive = false; stopStream(); };
+  }, [onDetected, stopStream]);
+
+  return (
+    <div className="relative rounded-2xl overflow-hidden border hairline bg-black w-full" style={{ aspectRatio: "16/9", maxHeight: 300 }}>
+      <video ref={videoRef} muted playsInline autoPlay className="w-full h-full object-cover" />
+      {status === "scanning" && (
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/20" />
+          <div className="relative z-10" style={{ width: 300, height: 100 }}>
+            <div className="absolute inset-0 shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]" />
+            <span className="absolute top-0 left-0 h-6 w-6 border-t-[3px] border-l-[3px] border-[#d4f227] rounded-tl" />
+            <span className="absolute top-0 right-0 h-6 w-6 border-t-[3px] border-r-[3px] border-[#d4f227] rounded-tr" />
+            <span className="absolute bottom-0 left-0 h-6 w-6 border-b-[3px] border-l-[3px] border-[#d4f227] rounded-bl" />
+            <span className="absolute bottom-0 right-0 h-6 w-6 border-b-[3px] border-r-[3px] border-[#d4f227] rounded-br" />
+            <span className="absolute inset-x-2 h-0.5 bg-[#d4f227] animate-scan rounded-full" />
+          </div>
+          <p className="absolute bottom-3 text-xs text-white/60">Align barcode with the box</p>
+        </div>
+      )}
+      {status === "starting" && <div className="absolute inset-0 flex items-center justify-center bg-black/70"><p className="text-white text-sm animate-pulse">Starting camera…</p></div>}
+      {status === "error" && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-black"><p className="text-white/90 text-sm">{errorMsg}</p><button type="button" onClick={onClose} className="text-xs underline text-white/50">Close</button></div>}
+      <button type="button" onClick={() => { stopStream(); onClose(); }} className="absolute top-2.5 right-2.5 z-30 h-8 w-8 rounded-full bg-black/60 flex items-center justify-center text-white"><X className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+// ─── Public component: picks the right scanner based on device ────────────────
+export function BarcodeScanner({ onDetected, onClose }: Props) {
+  const [isMobile, setIsMobile] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    // Mobile = touch device with a small screen or Android/iOS UA
+    setIsMobile(
+      window.matchMedia("(max-width: 767px)").matches ||
+      /Android|iPhone|iPad/i.test(navigator.userAgent)
+    );
+  }, []);
+
+  if (isMobile === null) return null; // SSR / before hydration
+
+  if (isMobile) return <MobileScanner onDetected={onDetected} onClose={onClose} />;
+  return <DesktopScanner onDetected={onDetected} onClose={onClose} />;
 }
