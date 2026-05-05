@@ -39,6 +39,7 @@ export function NewProductForm({
       if (e?.digest?.startsWith("NEXT_REDIRECT")) {
         // Tell the sell screen to reload its product list next time it's visible
         window.dispatchEvent(new CustomEvent("duka:catalog-updated"));
+        router.refresh();
         router.push("/stock");
       } else {
         setError(e?.message ?? "Something went wrong");

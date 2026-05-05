@@ -71,8 +71,8 @@ export function RestockForm({ products }: { products: Product[] }) {
           expiryDate: i.expiryDate || undefined,
         })),
       });
-      router.push("/stock");
       router.refresh();
+      router.push("/stock");
     } catch (err: unknown) {
       setError((err as Error).message ?? "Failed to save");
       setPending(false);

@@ -18,10 +18,11 @@ export function DeleteProductButton({ id }: { id: string }) {
     fd.set("id", id);
     try {
       await deleteProduct(fd);
+      router.refresh();
       router.push("/stock");
     } catch (err: unknown) {
       const e = err as { digest?: string; message?: string };
-      if (e?.digest?.startsWith("NEXT_REDIRECT")) { router.push("/stock"); return; }
+      if (e?.digest?.startsWith("NEXT_REDIRECT")) { router.refresh(); router.push("/stock"); return; }
       setError(e?.message ?? "Failed to delete");
       setConfirming(false);
     } finally {

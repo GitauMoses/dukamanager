@@ -44,8 +44,8 @@ export function RepackForm({ parents, children }: { parents: Product[]; children
     setError(null);
     try {
       await recordRepack({ parentProductId: parentId, parentQtyConsumed: parentQty, outputs });
-      router.push("/stock");
       router.refresh();
+      router.push("/stock");
     } catch (err: unknown) {
       setError((err as Error).message ?? "Failed");
       setPending(false);
