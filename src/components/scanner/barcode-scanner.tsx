@@ -9,187 +9,309 @@ interface Props {
   onClose: () => void;
 }
 
-// Unique ID per mount so duplicate-ID bugs never happen
-let counter = 0;
+declare global {
+  // eslint-disable-next-line no-var
+  var BarcodeDetector: {
+    new(opts?: { formats?: string[] }): {
+      detect(source: HTMLVideoElement): Promise<{ rawValue: string; format: string }[]>;
+    };
+    getSupportedFormats(): Promise<string[]>;
+  };
+}
+
+const FORMATS = [
+  "ean_13", "ean_8", "upc_a", "upc_e",
+  "code_128", "code_39", "qr_code", "data_matrix",
+];
 
 export function BarcodeScanner({ onDetected, onClose }: Props) {
-  const divId = useRef(`duka-scanner-${++counter}`);
-  const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
-  const stoppedRef = useRef(false);
-
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number>(0);
   const [status, setStatus] = useState<"starting" | "scanning" | "error">("starting");
   const [errorMsg, setErrorMsg] = useState("");
-  const [pending, setPending] = useState<string | null>(null);
+  // Confirmation state (only shown when needed)
+  const [confirmCode, setConfirmCode] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
-  const stopScanner = useCallback(async () => {
-    if (stoppedRef.current) return;
-    stoppedRef.current = true;
-    try {
-      if (scannerRef.current) {
-        const s = scannerRef.current.getState(); // 2=SCANNING 3=PAUSED
-        if (s === 2 || s === 3) await scannerRef.current.stop();
-        scannerRef.current.clear();
-      }
-    } catch {}
+  const stopStream = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
   }, []);
 
-  const handleClose = useCallback(async () => {
-    await stopScanner();
+  const handleClose = useCallback(() => {
+    stopStream();
     onClose();
-  }, [stopScanner, onClose]);
+  }, [stopStream, onClose]);
 
-  const handleConfirm = useCallback(() => {
-    if (!pending) return;
-    onDetected(pending);
-    setPending(null);
-    stopScanner();
-  }, [pending, onDetected, stopScanner]);
-
-  const handleRetry = useCallback(async () => {
-    setPending(null);
-    try { await scannerRef.current?.resume(); } catch {}
-  }, []);
+  const fire = useCallback((code: string) => {
+    stopStream();
+    onDetected(code);
+  }, [stopStream, onDetected]);
 
   useEffect(() => {
     if (!mounted) return;
     let alive = true;
-    stoppedRef.current = false;
 
     async function start() {
-      // Wait for the portal div to appear in DOM
-      await new Promise(r => setTimeout(r, 100));
+      // Give the portal a frame to paint
+      await new Promise(r => requestAnimationFrame(r));
       if (!alive) return;
 
-      const el = document.getElementById(divId.current);
-      if (!el) { setStatus("error"); setErrorMsg("Scanner failed to initialise."); return; }
-
       try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
-        if (!alive) return;
-
-        const scanner = new Html5Qrcode(divId.current, { verbose: false,
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.QR_CODE,
-          ],
-        });
-        scannerRef.current = scanner;
-
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 260, height: 100 }, aspectRatio: 1.777 },
-          (code) => {
-            if (!alive || stoppedRef.current) return;
-            scanner.pause(true);
-            setPending(code);
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width:  { ideal: 1280 },
+            height: { ideal: 720 },
           },
-          undefined,
-        );
+        });
+        if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
+        streamRef.current = stream;
 
-        if (!alive) { stopScanner(); return; }
+        // Continuous autofocus if supported
+        const track = stream.getVideoTracks()[0];
+        try {
+          const caps = track.getCapabilities() as MediaTrackCapabilities & { focusMode?: string[] };
+          if (caps.focusMode?.includes("continuous")) {
+            await track.applyConstraints({
+              advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+            });
+          }
+        } catch { /* camera may not support it */ }
+
+        const vid = videoRef.current;
+        if (!vid) return;
+        vid.srcObject = stream;
+        await vid.play();
+        if (!alive) return;
         setStatus("scanning");
+
+        // ── Scan loop ─────────────────────────────────────────────
+        let lastCode = "";
+        let consecutiveCount = 0;
+        let totalScans = 0;
+        let scansSinceReset = 0;
+
+        if ("BarcodeDetector" in window) {
+          // Native Android / Chrome — fastest and most accurate
+          let supportedFormats = FORMATS;
+          try {
+            const sup = await globalThis.BarcodeDetector.getSupportedFormats();
+            supportedFormats = FORMATS.filter(f => sup.includes(f));
+          } catch {}
+          const detector = new globalThis.BarcodeDetector({ formats: supportedFormats });
+
+          // Throttle: run detection every ~150ms (not every frame)
+          let lastDetectAt = 0;
+
+          const tick = async () => {
+            if (!alive) return;
+            const now = Date.now();
+
+            if (vid.readyState >= 2 && now - lastDetectAt > 150) {
+              lastDetectAt = now;
+              try {
+                const results = await detector.detect(vid);
+                if (results.length > 0 && alive) {
+                  const code = results[0].rawValue;
+                  totalScans++;
+                  scansSinceReset++;
+
+                  if (code === lastCode) {
+                    consecutiveCount++;
+                  } else {
+                    lastCode = code;
+                    consecutiveCount = 1;
+                    scansSinceReset = 1;
+                  }
+
+                  // 2 consecutive identical reads → fire immediately, no confirmation
+                  if (consecutiveCount >= 2) {
+                    cancelAnimationFrame(rafRef.current);
+                    fire(code);
+                    return;
+                  }
+
+                  // 10 total scans without 2 consecutive matches → show confirmation
+                  // (prevents getting stuck on a busy background)
+                  if (totalScans >= 10) {
+                    cancelAnimationFrame(rafRef.current);
+                    setConfirmCode(code);
+                    return;
+                  }
+                }
+              } catch { /* ignore decode errors */ }
+            }
+
+            if (alive) rafRef.current = requestAnimationFrame(tick);
+          };
+          rafRef.current = requestAnimationFrame(tick);
+
+        } else {
+          // Fallback: ZXing (Safari / Firefox)
+          const { BrowserMultiFormatReader } = await import("@zxing/browser");
+          if (!alive) return;
+          const reader = new BrowserMultiFormatReader();
+
+          reader.decodeFromStream(stream, vid, (result) => {
+            if (!result || !alive) return;
+            const code = result.getText();
+            totalScans++;
+
+            if (code === lastCode) {
+              consecutiveCount++;
+            } else {
+              lastCode = code;
+              consecutiveCount = 1;
+            }
+
+            if (consecutiveCount >= 2) {
+              fire(code);
+            } else if (totalScans >= 10) {
+              setConfirmCode(code);
+            }
+          });
+        }
+
       } catch (err: unknown) {
         if (!alive) return;
         const e = err as Error;
         setStatus("error");
-        const msg = e.message ?? "";
-        if (msg.includes("ermission") || e.name === "NotAllowedError") {
-          setErrorMsg("Camera permission denied. Allow camera access and reload.");
-        } else if (e.name === "NotFoundError" || msg.includes("No cameras")) {
+        if (e.name === "NotAllowedError" || e.message?.includes("ermission")) {
+          setErrorMsg("Camera permission denied. Tap the lock icon in the browser address bar and allow camera, then reload.");
+        } else if (e.name === "NotFoundError") {
           setErrorMsg("No camera found on this device.");
         } else {
-          setErrorMsg("Camera unavailable — try typing the barcode instead.");
+          setErrorMsg(`Could not start camera: ${e.message ?? "unknown error"}`);
         }
       }
     }
 
     start();
-    return () => { alive = false; stopScanner(); };
-  }, [mounted, stopScanner]);
+    return () => {
+      alive = false;
+      stopStream();
+    };
+  }, [mounted, fire, stopStream]);
 
-  // ── the actual overlay UI ──────────────────────────────────────────────────
+  const handleConfirm = useCallback(() => {
+    if (!confirmCode) return;
+    stopStream();
+    onDetected(confirmCode);
+    setConfirmCode(null);
+  }, [confirmCode, stopStream, onDetected]);
+
+  const handleRetry = useCallback(() => {
+    // Reset confirm, resume rAF loop
+    setConfirmCode(null);
+    // The loop already stopped — restart it by triggering a re-init
+    // Easiest: fire a synthetic re-mount via key change — but we can't here.
+    // Instead: restart rAF manually if stream still alive
+    const vid = videoRef.current;
+    if (!vid || !streamRef.current) return;
+
+    let lastCode = "";
+    let consecutiveCount = 0;
+    let totalScans = 0;
+    let lastDetectAt = 0;
+    let alive = true;
+
+    if ("BarcodeDetector" in window) {
+      const detector = new globalThis.BarcodeDetector({ formats: FORMATS });
+
+      const tick = async () => {
+        if (!alive) return;
+        const now = Date.now();
+        if (vid.readyState >= 2 && now - lastDetectAt > 150) {
+          lastDetectAt = now;
+          try {
+            const results = await detector.detect(vid);
+            if (results.length > 0) {
+              const code = results[0].rawValue;
+              totalScans++;
+              if (code === lastCode) consecutiveCount++;
+              else { lastCode = code; consecutiveCount = 1; }
+
+              if (consecutiveCount >= 2) { alive = false; cancelAnimationFrame(rafRef.current); fire(code); return; }
+              if (totalScans >= 10)      { alive = false; cancelAnimationFrame(rafRef.current); setConfirmCode(code); return; }
+            }
+          } catch {}
+        }
+        if (alive) rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+
+      return () => { alive = false; };
+    }
+  }, [fire]);
+
+  if (!mounted) return null;
+
   const overlay = (
     <div
-      className="fixed inset-0 z-[9999] flex flex-col bg-black"
+      className="fixed inset-0 z-[9999] bg-black flex flex-col overflow-hidden"
       style={{ isolation: "isolate" }}
     >
-      {/*
-        html5-qrcode RENDERS ITS OWN <video> into this div.
-        We just need it to fill the screen — suppress the library's
-        default header/footer with CSS.
-      */}
-      <div
-        id={divId.current}
-        style={{
-          position: "absolute", inset: 0, width: "100%", height: "100%",
-          lineHeight: 0,
-          // Kill html5-qrcode's injected header/status text
-        }}
+      {/* Raw video — fills entire screen */}
+      <video
+        ref={videoRef}
+        muted
+        playsInline
+        autoPlay
+        className="absolute inset-0 w-full h-full object-cover"
       />
 
-      {/* Hide html5-qrcode's own UI chrome globally while this scanner lives */}
-      <style>{`
-        #${divId.current} > img { display: none !important; }
-        #${divId.current} video { width: 100% !important; height: 100% !important; object-fit: cover !important; position: absolute; inset: 0; }
-        #${divId.current} > div:last-child { display: none !important; }
-      `}</style>
+      {/* Starting */}
+      {status === "starting" && !confirmCode && (
+        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+          <p className="text-white text-sm animate-pulse bg-black/60 px-5 py-2.5 rounded-full">
+            Starting camera…
+          </p>
+        </div>
+      )}
 
-      {/* Aim box (purely decorative — drawn over the video) */}
-      {status === "scanning" && !pending && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-          {/* dim surround */}
-          <div className="absolute inset-0 bg-black/40" />
-          {/* aim rect */}
-          <div className="relative z-10" style={{ width: 280, height: 110 }}>
-            <div className="absolute inset-0 shadow-[0_0_0_100vmax_rgba(0,0,0,0.55)]" />
+      {/* Scanning aim overlay */}
+      {status === "scanning" && !confirmCode && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
+          <div className="absolute inset-0 bg-black/35" />
+          {/* Aim box */}
+          <div className="relative z-10" style={{ width: "82vw", height: 130 }}>
+            <div className="absolute inset-0 shadow-[0_0_0_100vmax_rgba(0,0,0,0.5)]" />
             <span className="absolute top-0 left-0 h-8 w-8 border-t-[3px] border-l-[3px] border-[#d4f227] rounded-tl" />
             <span className="absolute top-0 right-0 h-8 w-8 border-t-[3px] border-r-[3px] border-[#d4f227] rounded-tr" />
             <span className="absolute bottom-0 left-0 h-8 w-8 border-b-[3px] border-l-[3px] border-[#d4f227] rounded-bl" />
             <span className="absolute bottom-0 right-0 h-8 w-8 border-b-[3px] border-r-[3px] border-[#d4f227] rounded-br" />
             <span className="absolute inset-x-2 h-0.5 bg-[#d4f227] animate-scan rounded-full shadow-[0_0_8px_2px_rgba(212,242,39,0.6)]" />
           </div>
-          <p className="absolute bottom-10 text-white/70 text-sm">Point the barcode at the box</p>
-        </div>
-      )}
-
-      {/* Starting */}
-      {status === "starting" && !pending && (
-        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-          <p className="text-white animate-pulse bg-black/60 px-5 py-2 rounded-full text-sm">Starting camera…</p>
+          <p className="mt-5 text-white/70 text-sm z-10">Point barcode at the box · hold still</p>
         </div>
       )}
 
       {/* Error */}
       {status === "error" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 p-8 text-center z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 p-8 text-center z-10 bg-black/90">
           <p className="text-white text-sm leading-relaxed">{errorMsg}</p>
-          <button type="button" onClick={handleClose} className="text-sm underline text-white/60">Close</button>
+          <button type="button" onClick={handleClose} className="mt-2 text-sm underline text-white/60">Close</button>
         </div>
       )}
 
-      {/* ── Confirm overlay ── */}
-      {pending && (
+      {/* Confirmation (only when 10 scans, no confident match) */}
+      {confirmCode && (
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20 bg-black/80 gap-6 px-8">
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-white/60 text-xs uppercase tracking-widest">Scanned barcode</p>
-            <p className="font-mono text-3xl font-bold text-white tracking-wider text-center">{pending}</p>
-          </div>
+          <p className="text-white/60 text-xs uppercase tracking-widest">Best read — is this correct?</p>
+          <p className="font-mono text-3xl font-bold text-white tracking-wider text-center">{confirmCode}</p>
           <div className="flex gap-3 w-full max-w-xs">
             <button
               type="button"
               onClick={handleConfirm}
-              className="flex-1 py-4 rounded-2xl font-semibold text-lg text-black active:scale-95 transition-transform"
+              className="flex-1 py-4 rounded-2xl font-bold text-lg text-black active:scale-95 transition-transform"
               style={{ backgroundColor: "#d4f227" }}
             >
-              ✓ Use this
+              ✓ Yes
             </button>
             <button
               type="button"
@@ -206,15 +328,12 @@ export function BarcodeScanner({ onDetected, onClose }: Props) {
       <button
         type="button"
         onClick={handleClose}
-        className="absolute top-4 right-4 z-30 h-12 w-12 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center text-white"
+        className="absolute top-4 right-4 z-30 h-12 w-12 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white"
       >
         <X className="h-5 w-5" />
       </button>
     </div>
   );
 
-  if (!mounted) return null;
-
-  // Always portal to body — works on both mobile and desktop
   return createPortal(overlay, document.body);
 }
