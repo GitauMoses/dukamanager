@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useRouter } from "next/navigation";
-import { Search, X, Plus, Minus, ShoppingCart, Camera, ChevronRight } from "lucide-react";
+import { Search, X, Plus, Minus, ShoppingCart, Camera, ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatKES } from "@/lib/money";
@@ -23,10 +23,14 @@ export function SellScreen({
   products,
   customers,
   pochiNumber,
+  onRequestRefresh,
+  refreshing,
 }: {
   products: Product[];
   customers: Customer[];
   pochiNumber: string;
+  onRequestRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -418,6 +422,17 @@ export function SellScreen({
             >
               <Camera className="h-4.5 w-4.5" />
             </button>
+            {onRequestRefresh && (
+              <button
+                type="button"
+                onClick={onRequestRefresh}
+                disabled={refreshing}
+                className="h-11 w-11 flex items-center justify-center rounded-full border hairline transition-colors flex-shrink-0 hover:surface disabled:opacity-50"
+                aria-label="Refresh products"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              </button>
+            )}
           </div>
 
           {scannerOpen && (
