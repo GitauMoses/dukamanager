@@ -36,8 +36,13 @@ export function NewProductForm({
       router.refresh();
     } catch (err: unknown) {
       const e = err as { digest?: string; message?: string };
-      if (e?.digest?.startsWith("NEXT_REDIRECT")) router.push("/stock");
-      else setError(e?.message ?? "Something went wrong");
+      if (e?.digest?.startsWith("NEXT_REDIRECT")) {
+        // Tell the sell screen to reload its product list next time it's visible
+        window.dispatchEvent(new CustomEvent("duka:catalog-updated"));
+        router.push("/stock");
+      } else {
+        setError(e?.message ?? "Something went wrong");
+      }
     } finally {
       setPending(false);
     }

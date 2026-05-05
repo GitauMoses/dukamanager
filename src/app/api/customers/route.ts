@@ -7,6 +7,6 @@ export async function GET() {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const customers = await listCustomers();
   return NextResponse.json(customers, {
-    headers: { "Cache-Control": "s-maxage=300, stale-while-revalidate=600" },
+    headers: { "Cache-Control": "no-store" },
   });
 }

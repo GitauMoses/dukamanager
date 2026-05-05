@@ -3,7 +3,7 @@
 import { SellScreenShell } from "./sell-screen-shell";
 import { getAppSettings } from "@/lib/settings";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function SellPage() {
   // Only fetch settings server-side (fast, cached) — everything else is client

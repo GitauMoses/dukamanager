@@ -29,15 +29,26 @@ export function SellScreenShell({ pochiNumber }: { pochiNumber: string }) {
   // Initial load
   useEffect(() => { load(); }, [load]);
 
-  // Refetch every time the page becomes visible again (e.g. after adding a product)
+  // Refetch whenever this screen becomes active again — covers all navigation patterns:
+  // - switching browser tabs (visibilitychange)
+  // - returning from another app (focus)
+  // - back/forward cache restore (pageshow)
+  // - custom event fired after adding products/customers
   useEffect(() => {
     const onVisible = () => { if (!document.hidden) load(); };
+    const onFocus = () => load();
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) load(); };
+    const onCatalogUpdated = () => load();
+
     document.addEventListener("visibilitychange", onVisible);
-    // Also refetch when a product/customer is added (custom event from actions)
-    window.addEventListener("duka:catalog-updated", () => load());
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("duka:catalog-updated", onCatalogUpdated);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("duka:catalog-updated", () => load());
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("duka:catalog-updated", onCatalogUpdated);
     };
   }, [load]);
 
