@@ -2,28 +2,19 @@ import { cn } from "@/lib/cn";
 
 export function Skeleton({ className }: { className?: string }) {
   return (
-    <div
-      className={cn(
-        "animate-pulse rounded-md bg-[var(--fg)]/5 dark:bg-[var(--fg)]/10",
-        className
-      )}
-    />
+    <div className={cn("animate-pulse rounded-xl bg-[var(--bg-elev)]", className)} />
   );
 }
 
-export function PageSkeleton() {
+/** Generic full-page pulse skeleton */
+export function PageSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="space-y-12 pt-6 md:pt-12">
-      <div className="space-y-4">
-        <Skeleton className="h-3 w-40" />
-        <Skeleton className="h-20 w-3/4 max-w-xl" />
-        <Skeleton className="h-12 w-40" />
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-      </div>
+    <div className="animate-pulse space-y-3 pt-2">
+      <div className="h-8 w-36 rounded-xl bg-[var(--bg-elev)]" />
+      <div className="h-px bg-[var(--hairline)] my-3" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-14 rounded-2xl bg-[var(--bg-elev)]" />
+      ))}
     </div>
   );
 }

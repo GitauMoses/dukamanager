@@ -156,8 +156,8 @@ export function CustomerShell({ customerId }: { customerId: string }) {
           </div>
         )}
         {balance === 0 && customer.isCreditCustomer && (
-          <div className="rounded-2xl border border-lime-600/30 bg-lime-500/5 p-4">
-            <p className="text-sm text-lime-700 dark:text-lime-400 font-medium">✓ All credit cleared</p>
+          <div className="rounded-2xl border p-4" style={{ borderColor: "var(--green)", background: "rgba(45,106,79,0.08)" }}>
+            <p className="text-sm font-medium" style={{ color: "var(--green)" }}>✓ Mkopo umelipwa · All credit cleared</p>
           </div>
         )}
       </header>
@@ -235,7 +235,7 @@ export function CustomerShell({ customerId }: { customerId: string }) {
                   const paid = Math.round(Number(amount) * 100);
                   const diff = paid - balance;
                   if (diff > 0) return (
-                    <p className="text-sm font-medium text-lime-700 dark:text-lime-400">
+                    <p className="text-sm font-medium text-[var(--green)]">
                       Change to return: {formatKES(diff)}
                     </p>
                   );
@@ -244,7 +244,7 @@ export function CustomerShell({ customerId }: { customerId: string }) {
                       Remaining after payment: {formatKES(Math.abs(diff))}
                     </p>
                   );
-                  return <p className="text-sm text-lime-700 dark:text-lime-400">✓ Exact amount</p>;
+                  return <p className="text-sm text-[var(--green)]">✓ Exact amount</p>;
                 })()
               )}
             </div>

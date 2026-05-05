@@ -1,4 +1,4 @@
-import { ShoppingCart, Package, Users, Smartphone, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { ShoppingCart, LayoutGrid, Package, Users, Smartphone, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -7,9 +7,9 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { href: "/sell", label: "Sell", icon: ShoppingCart },
-  { href: "/stock", label: "Stock", icon: Package },
-  { href: "/customers", label: "Customers", icon: Users },
-  { href: "/mpesa", label: "M-PESA", icon: Smartphone },
-  { href: "/more", label: "More", icon: MoreHorizontal },
+  { href: "/",         label: "Nyumbani",  icon: LayoutGrid },
+  { href: "/sell",     label: "Uza",       icon: ShoppingCart },
+  { href: "/stock",    label: "Bidhaa",    icon: Package },
+  { href: "/customers",label: "Wateja",    icon: Users },
+  { href: "/mpesa",    label: "M-PESA",    icon: Smartphone },
 ];

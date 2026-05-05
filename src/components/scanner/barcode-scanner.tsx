@@ -114,8 +114,8 @@ function MobileScanner({ onDetected, onClose }: Props) {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="w-full max-w-xs py-4 rounded-2xl font-bold text-lg text-black active:scale-95 transition-transform"
-              style={{ backgroundColor: "#d4f227" }}
+              className="w-full max-w-xs py-4 rounded-2xl font-bold text-lg text-white active:scale-95 transition-transform"
+              style={{ backgroundColor: "#c94f1e" }}
             >
               Open camera
             </button>
@@ -148,8 +148,8 @@ function MobileScanner({ onDetected, onClose }: Props) {
               <button
                 type="button"
                 onClick={retake}
-                className="flex-1 py-4 rounded-2xl font-bold text-lg text-black"
-                style={{ backgroundColor: "#d4f227" }}
+                className="flex-1 py-4 rounded-2xl font-bold text-lg text-white"
+                style={{ backgroundColor: "#c94f1e" }}
               >
                 Try again
               </button>
@@ -261,11 +261,11 @@ function DesktopScanner({ onDetected, onClose }: Props) {
           <div className="absolute inset-0 bg-black/20" />
           <div className="relative z-10" style={{ width: 300, height: 100 }}>
             <div className="absolute inset-0 shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]" />
-            <span className="absolute top-0 left-0 h-6 w-6 border-t-[3px] border-l-[3px] border-[#d4f227] rounded-tl" />
-            <span className="absolute top-0 right-0 h-6 w-6 border-t-[3px] border-r-[3px] border-[#d4f227] rounded-tr" />
-            <span className="absolute bottom-0 left-0 h-6 w-6 border-b-[3px] border-l-[3px] border-[#d4f227] rounded-bl" />
-            <span className="absolute bottom-0 right-0 h-6 w-6 border-b-[3px] border-r-[3px] border-[#d4f227] rounded-br" />
-            <span className="absolute inset-x-2 h-0.5 bg-[#d4f227] animate-scan rounded-full" />
+            <span className="absolute top-0 left-0 h-6 w-6 border-t-[3px] border-l-[3px] border-[#c94f1e] rounded-tl" />
+            <span className="absolute top-0 right-0 h-6 w-6 border-t-[3px] border-r-[3px] border-[#c94f1e] rounded-tr" />
+            <span className="absolute bottom-0 left-0 h-6 w-6 border-b-[3px] border-l-[3px] border-[#c94f1e] rounded-bl" />
+            <span className="absolute bottom-0 right-0 h-6 w-6 border-b-[3px] border-r-[3px] border-[#c94f1e] rounded-br" />
+            <span className="absolute inset-x-2 h-0.5 bg-[#c94f1e] animate-scan rounded-full" />
           </div>
           <p className="absolute bottom-3 text-xs text-white/60">Align barcode with the box</p>
         </div>

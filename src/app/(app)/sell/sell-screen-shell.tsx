@@ -54,11 +54,11 @@ export function SellScreenShell({ pochiNumber }: { pochiNumber: string }) {
 
   if (!products || !customers) {
     return (
-      <div className="pt-6 space-y-4 animate-pulse">
-        <div className="h-10 rounded-full bg-[var(--bg-elev)] w-full" />
-        <div className="grid grid-cols-4 gap-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-16 rounded-xl bg-[var(--bg-elev)]" />
+      <div className="pt-2 space-y-4 animate-pulse">
+        <div className="h-12 rounded-2xl bg-[var(--bg-elev)] w-full" />
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div key={i} className="h-28 rounded-2xl bg-[var(--bg-elev)]" />
           ))}
         </div>
       </div>

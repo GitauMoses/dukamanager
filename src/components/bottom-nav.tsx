@@ -10,34 +10,41 @@ export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Eagerly prefetch every nav route so tapping is instant
   useEffect(() => {
     navItems.forEach(({ href }) => router.prefetch(href));
   }, [router]);
+
   return (
-    <nav className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-0.5 rounded-full border hairline surface px-1.5 py-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)] backdrop-blur md:hidden">
-      {navItems.map(({ href, label, icon: Icon }) => {
-        const active =
-          href === "/"
-            ? pathname === "/"
-            : pathname === href || pathname.startsWith(href + "/");
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-label={label}
-            className={cn(
-              "flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-xs font-medium transition-all",
-              active
-                ? "accent-bg"
-                : "text-muted hover:text-[var(--fg)]"
-            )}
-          >
-            <Icon className="h-[18px] w-[18px]" aria-hidden />
-            {active && <span className="lowercase">{label}</span>}
-          </Link>
-        );
-      })}
+    <nav className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t hairline"
+         style={{ background: "var(--bg-elev)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="flex items-stretch h-16">
+        {navItems.map(({ href, label, icon: Icon }) => {
+          const active =
+            href === "/"
+              ? pathname === "/"
+              : pathname === href || pathname.startsWith(href + "/");
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold tracking-wide uppercase transition-colors",
+                active
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+              )}
+            >
+              <div className={cn(
+                "h-8 w-8 flex items-center justify-center rounded-xl transition-all",
+                active ? "accent-bg" : ""
+              )}>
+                <Icon className={cn("h-5 w-5", active ? "text-[var(--accent-fg)]" : "")} aria-hidden />
+              </div>
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

@@ -2,15 +2,16 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Plus, PackagePlus, Package, RefreshCw } from "lucide-react";
-import { formatKES, marginPercent } from "@/lib/money";
+import { Search, Plus, PackagePlus, Package, X, RefreshCw } from "lucide-react";
+import { formatKES } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty";
+import { PageHeader } from "@/components/page-header";
 import type { Product } from "@/lib/catalog";
 
 export default function StockPage() {
   const [items, setItems] = useState<Product[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,95 +35,116 @@ export default function StockPage() {
     };
   }, [load]);
 
-  return (
-    <div className="pt-6 md:pt-12 space-y-8">
-      <header className="space-y-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-muted mb-1">Catalog</p>
-            <h1 className="display text-5xl md:text-6xl tracking-tightest">Stock<em>.</em></h1>
-          </div>
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="flex items-center gap-1.5 text-xs text-muted hover:text-[var(--fg)] transition-colors pb-2 disabled:opacity-40"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            {loading ? "Loading…" : "Refresh"}
-          </button>
-        </div>
+  const filtered = !items ? [] : q
+    ? items.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q.toLowerCase()) ||
+          p.category.toLowerCase().includes(q.toLowerCase()) ||
+          p.sku.toLowerCase().includes(q.toLowerCase()) ||
+          (p.barcode && p.barcode.includes(q))
+      )
+    : items;
 
-        <div className="flex gap-2 flex-wrap">
-          <Link href="/stock/new" className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl accent-bg px-5 text-sm font-medium">
-            <Plus className="h-4 w-4" /> New product
-          </Link>
-          <Link href="/stock/restock" className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl border hairline px-5 text-sm hover:surface transition-colors">
-            <PackagePlus className="h-4 w-4" /> Restock
-          </Link>
-          <Link href="/stock/repack" className="flex-1 md:flex-none inline-flex h-11 items-center justify-center gap-2 rounded-2xl border hairline px-5 text-sm hover:surface transition-colors">
-            <Package className="h-4 w-4" /> Repack
-          </Link>
-        </div>
-      </header>
+  return (
+    <div className="pt-2">
+      <PageHeader
+        title="Bidhaa · Stock"
+        action={
+          <div className="flex items-center gap-2">
+            {loading && items && <RefreshCw className="h-3.5 w-3.5 animate-spin text-[var(--fg-muted)]" />}
+            <Link href="/stock/new"
+              className="inline-flex items-center gap-2 accent-bg rounded-2xl px-4 py-2.5 text-sm font-semibold">
+              <Plus className="h-4 w-4" /> Ongeza
+            </Link>
+          </div>
+        }
+      />
+
+      {/* Action links */}
+      <div className="flex gap-2 mb-4">
+        <Link href="/stock/restock"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 surface border hairline rounded-2xl py-2.5 text-sm font-medium active:scale-[0.97] transition-transform">
+          <PackagePlus className="h-4 w-4 text-[var(--accent)]" /> Restock
+        </Link>
+        <Link href="/stock/repack"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 surface border hairline rounded-2xl py-2.5 text-sm font-medium active:scale-[0.97] transition-transform">
+          <Package className="h-4 w-4 text-[var(--fg-muted)]" /> Repack
+        </Link>
+      </div>
+
+      {/* Search */}
+      <div className="relative mb-4">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fg-muted)] pointer-events-none" />
+        <input
+          type="text"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Tafuta bidhaa… · Search products…"
+          className="w-full surface border hairline rounded-2xl pl-10 pr-9 py-3 text-sm focus:outline-none focus:border-[var(--accent)] transition-colors"
+        />
+        {q && (
+          <button type="button" onClick={() => setQ("")}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--fg-muted)]">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
       {/* Loading skeleton */}
       {loading && !items && (
-        <div className="space-y-3 animate-pulse">
-          {[1,2,3,4].map(i => <div key={i} className="h-14 rounded-xl bg-[var(--bg-elev)]" />)}
+        <div className="space-y-2 animate-pulse">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-16 rounded-2xl bg-[var(--bg-elev)]" />
+          ))}
         </div>
       )}
 
-      {items && items.length === 0 && (
-        <EmptyState
-          title="No products yet."
-          hint="Start by adding your first item."
-          action={
-            <Link href="/stock/new" className="inline-flex items-center gap-2 rounded-full accent-bg px-5 py-2 text-sm font-medium">
-              Add product <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          }
-        />
+      {/* Product list */}
+      {filtered.length > 0 && (
+        <div className="space-y-1.5">
+          {filtered.map((p) => {
+            const low = p.lowStockThreshold != null && p.stockQty <= p.lowStockThreshold;
+            return (
+              <Link key={p.id} href={`/stock/${p.id}`}
+                className="flex items-center justify-between gap-3 surface border hairline rounded-2xl px-4 py-3.5 active:scale-[0.99] transition-transform">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-sm truncate">{p.name}</p>
+                    {p.isArchived && <Badge variant="muted" className="text-[10px]">Archived</Badge>}
+                  </div>
+                  <p className="text-xs text-[var(--fg-muted)] mt-0.5 truncate">{p.category} · {p.sku}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="num text-sm font-bold">{formatKES(p.priceCents)}</p>
+                  <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                    <span className={`text-xs num font-medium ${low ? "text-[var(--accent)]" : "text-[var(--fg-muted)]"}`}>
+                      {p.stockQty} unit{p.stockQty !== 1 ? "s" : ""}
+                    </span>
+                    {low && <Badge variant="warn" className="text-[10px] px-1.5 py-0">Chini</Badge>}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       )}
 
-      {items && items.length > 0 && (
-        <>
-          <div className="hidden md:grid grid-cols-12 gap-3 text-[11px] uppercase tracking-[0.18em] text-muted px-1 pb-1 hairline-b">
-            <div className="col-span-5">Product</div>
-            <div className="col-span-2 text-right">Stock</div>
-            <div className="col-span-2 text-right">Cost</div>
-            <div className="col-span-2 text-right">Price</div>
-            <div className="col-span-1 text-right">Margin</div>
-          </div>
-          <div className="hairline-t">
-            {items.map((p) => {
-              const low = p.lowStockThreshold != null && p.stockQty <= p.lowStockThreshold;
-              const margin = marginPercent(p.priceCents, p.costCents);
-              return (
-                <Link key={p.id} href={`/stock/${p.id}`}
-                  className="flex md:grid md:grid-cols-12 items-center gap-3 hairline-b px-1 py-4 hover:bg-[var(--bg-elev)] active:bg-[var(--bg-elev)] transition-colors">
-                  <div className="flex-1 min-w-0 md:col-span-5">
-                    <p className="truncate font-medium text-sm">{p.name}</p>
-                    <p className="text-xs text-muted truncate mt-0.5">{p.category}</p>
-                  </div>
-                  <div className="flex items-center gap-3 md:hidden">
-                    <div className="text-right">
-                      <p className="num text-sm font-medium">{p.stockQty}</p>
-                      {low && <Badge variant="warn" className="text-[10px] px-1.5 py-0">Low</Badge>}
-                    </div>
-                    <p className="num text-sm font-semibold w-16 text-right">{formatKES(p.priceCents)}</p>
-                  </div>
-                  <div className="hidden md:block md:col-span-2 text-right num text-sm">
-                    {p.stockQty}{low && <Badge variant="warn" className="ml-2">Low</Badge>}
-                  </div>
-                  <div className="hidden md:block md:col-span-2 text-right num text-sm text-muted">{formatKES(p.costCents)}</div>
-                  <div className="hidden md:block md:col-span-2 text-right num text-sm">{formatKES(p.priceCents)}</div>
-                  <div className="hidden md:block md:col-span-1 text-right num text-xs text-muted">{margin}%</div>
-                </Link>
-              );
-            })}
-          </div>
-        </>
+      {items?.length === 0 && (
+        <div className="text-center py-16 space-y-3">
+          <p className="text-4xl">📦</p>
+          <p className="font-semibold">Hakuna bidhaa bado</p>
+          <p className="text-sm text-[var(--fg-muted)]">Anza kwa kuongeza bidhaa ya kwanza</p>
+          <Link href="/stock/new"
+            className="inline-flex items-center gap-2 accent-bg rounded-2xl px-5 py-3 text-sm font-semibold mt-2">
+            Ongeza bidhaa →
+          </Link>
+        </div>
+      )}
+
+      {q && filtered.length === 0 && items && items.length > 0 && (
+        <p className="text-center text-sm text-[var(--fg-muted)] py-8">
+          Hakuna "{q}" · No products match
+        </p>
       )}
     </div>
   );

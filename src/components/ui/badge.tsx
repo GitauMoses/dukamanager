@@ -9,8 +9,8 @@ const badgeVariants = cva(
       variant: {
         default: "accent-bg",
         muted: "border hairline text-muted",
-        ink: "bg-ink-900 text-bone-50 dark:bg-bone-50 dark:text-ink-900",
-        warn: "bg-clay-500 text-bone-50",
+        ink: "bg-[var(--fg)] text-[var(--bg)]",
+        warn: "bg-[var(--warn-soft)] text-[var(--warn)]",
       },
     },
     defaultVariants: { variant: "muted" },

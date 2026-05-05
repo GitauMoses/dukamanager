@@ -3,12 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
 const buttonVariants = cva(
-  "group relative inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]",
+  "group relative inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]",
   {
     variants: {
       variant: {
-        // Signature lime — confident, not safe
-        default: "accent-bg hover:bg-lime-400 rounded-full",
+        // Terracotta accent — warm, Kenyan
+        default: "accent-bg hover:bg-terra-400 rounded-full",
         // Inverse — used on lime surfaces
         ink: "bg-ink-900 text-bone-100 hover:bg-ink-800 dark:bg-bone-50 dark:text-ink-900 dark:hover:bg-bone-100 rounded-full",
         // Quiet — hairline border, no fill

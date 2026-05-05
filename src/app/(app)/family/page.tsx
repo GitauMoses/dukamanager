@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { formatKES } from "@/lib/money";
 import { fmtNairobi } from "@/lib/dates";
 import { FamilyForm } from "./family-form";
+import { PageHeader } from "@/components/page-header";
 import type { Product } from "@/lib/catalog";
 
 type FamilyConsumption = {
@@ -46,45 +47,44 @@ export default function FamilyPage() {
   }, [load]);
 
   return (
-    <div className="pt-6 md:pt-12 space-y-12 max-w-3xl">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted mb-2">Household</p>
-          <h1 className="display text-5xl tracking-tightest">Family use.</h1>
-          <p className="text-sm text-muted mt-2">Records stock deduction and cost. No revenue tracked.</p>
-        </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="flex items-center gap-1.5 text-xs text-muted hover:text-[var(--fg)] transition-colors pt-2 disabled:opacity-40"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
-      </div>
+    <div className="pt-2 max-w-lg">
+      <PageHeader
+        title="Matumizi ya Nyumba"
+        subtitle="Bidhaa za nyumbani — hazihusu mauzo · Family use — not counted as sales"
+        action={
+          loading && products.length > 0
+            ? <RefreshCw className="h-4 w-4 animate-spin text-[var(--fg-muted)]" />
+            : undefined
+        }
+      />
 
       {loading && products.length === 0 ? (
-        <div className="space-y-3 animate-pulse">
-          {[1,2,3].map(i => <div key={i} className="h-12 rounded-xl bg-[var(--bg-elev)]" />)}
+        <div className="space-y-2 animate-pulse">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-14 rounded-2xl bg-[var(--bg-elev)]" />
+          ))}
         </div>
       ) : (
         <FamilyForm products={products} onSaved={load} />
       )}
 
       {recent.length > 0 && (
-        <section className="space-y-4">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Recent</p>
-          <div className="hairline-t">
+        <section className="mt-8 space-y-3">
+          <p className="text-xs uppercase tracking-wider text-[var(--fg-muted)] font-semibold">
+            Matumizi ya hivi karibuni · Recent
+          </p>
+          <div className="space-y-1.5">
             {recent.map((fc) => (
-              <div key={fc.id} className="flex items-center justify-between hairline-b py-4">
+              <div key={fc.id}
+                className="flex items-center justify-between surface border hairline rounded-2xl px-4 py-3.5">
                 <div>
-                  <p className="text-sm font-medium">{fc.consumedBy}</p>
-                  {fc.note && <p className="text-xs text-muted">{fc.note}</p>}
-                  <p className="text-xs text-muted">{fmtNairobi(new Date(fc.createdAt))}</p>
+                  <p className="text-sm font-semibold">{fc.consumedBy}</p>
+                  {fc.note && <p className="text-xs text-[var(--fg-muted)]">{fc.note}</p>}
+                  <p className="text-xs text-[var(--fg-muted)] mt-0.5">{fmtNairobi(new Date(fc.createdAt))}</p>
                 </div>
                 <div className="text-right">
-                  <p className="num text-sm">{formatKES(fc.subtotalCents)}</p>
-                  <p className="num text-xs text-muted">cost: {formatKES(fc.costBasisCents)}</p>
+                  <p className="num text-sm font-bold">{formatKES(fc.subtotalCents)}</p>
+                  <p className="num text-xs text-[var(--fg-muted)]">bei: {formatKES(fc.costBasisCents)}</p>
                 </div>
               </div>
             ))}

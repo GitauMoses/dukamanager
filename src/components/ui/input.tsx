@@ -9,7 +9,7 @@ export const Input = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "h-12 w-full bg-transparent border-0 border-b hairline px-0 text-base placeholder:text-muted focus-visible:outline-none focus:border-[var(--fg)] transition-colors disabled:opacity-50",
+      "h-12 w-full surface border hairline rounded-2xl px-4 text-base placeholder:text-[var(--fg-muted)] focus-visible:outline-none focus:border-[var(--accent)] transition-colors disabled:opacity-50",
       className
     )}
     {...props}

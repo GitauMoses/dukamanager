@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, AlertTriangle } from "lucide-react";
+import { AlertTriangle, ShoppingCart, PackagePlus, Users, Package } from "lucide-react";
 import { formatKES } from "@/lib/money";
 import { format } from "date-fns";
 import { getTodayStats, getDailyRevenue, getTopProducts } from "@/lib/analytics";
+import { RevenueChart } from "./revenue-chart";
 
 export const dynamic = "force-dynamic";
-import { RevenueChart } from "./revenue-chart";
 
 export default async function DashboardPage() {
   const today = new Date();
@@ -16,94 +16,136 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <div className="space-y-16 md:space-y-20">
-      {/* Hero */}
-      <section className="pt-6 md:pt-12">
-        <div className="flex items-center gap-3 mb-8">
-          <span className="text-[11px] uppercase tracking-[0.22em] text-muted">
-            {format(today, "EEEE · d MMM yyyy")}
+    <div className="pt-2 space-y-6 max-w-2xl">
+
+      {/* Date */}
+      <p className="text-xs text-[var(--fg-muted)] font-medium uppercase tracking-wider">
+        {format(today, "EEEE, d MMM yyyy")}
+      </p>
+
+      {/* Today's revenue hero */}
+      <div className="accent-bg rounded-3xl p-6 shadow-md">
+        <p className="text-sm opacity-80 mb-1">Leo · Today</p>
+        <p className="num text-5xl font-bold tracking-tight">{formatKES(stats.revenueCents)}</p>
+        <div className="mt-3 flex gap-4 text-sm opacity-90">
+          <span>Faida: {formatKES(stats.expectedProfitCents)}</span>
+          <span>·</span>
+          <span>{stats.salesCount} uzo{stats.salesCount !== 1 ? "" : ""}</span>
+        </div>
+      </div>
+
+      {/* Quick actions */}
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/sell"
+          className="surface border hairline rounded-2xl p-4 flex items-center gap-3 active:scale-[0.97] transition-transform">
+          <span className="h-10 w-10 accent-bg rounded-xl flex items-center justify-center flex-shrink-0">
+            <ShoppingCart className="h-5 w-5" />
           </span>
-          <span className="h-px flex-1 hairline-b" />
-        </div>
-
-        <p className="display italic text-3xl md:text-4xl text-muted mb-2">Today,</p>
-        <div className="flex items-end gap-4">
-          <span className="display num text-[clamp(3.5rem,11vw,8rem)] leading-[0.9] tracking-tightest">
-            {formatKES(stats.revenueCents).replace("KES ", "")}
+          <div>
+            <p className="font-bold text-sm">Uza · Sell</p>
+            <p className="text-xs text-[var(--fg-muted)]">Anza uzo mpya</p>
+          </div>
+        </Link>
+        <Link href="/stock/restock"
+          className="surface border hairline rounded-2xl p-4 flex items-center gap-3 active:scale-[0.97] transition-transform">
+          <span className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[var(--accent-soft)]">
+            <PackagePlus className="h-5 w-5 text-[var(--accent)]" />
           </span>
-          <span className="text-[11px] uppercase tracking-[0.22em] text-muted pb-3 md:pb-5">KES</span>
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/sell" className="group inline-flex items-center gap-2 rounded-full accent-bg px-6 py-3 text-sm font-medium transition-all hover:gap-3">
-            New sale <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" />
-          </Link>
-          <Link href="/stock/restock" className="inline-flex items-center gap-2 rounded-full border hairline px-6 py-3 text-sm hover:surface transition-colors">Restock</Link>
-          <Link href="/family" className="inline-flex items-center gap-2 rounded-full border hairline px-6 py-3 text-sm hover:surface transition-colors">Family use</Link>
-          <Link href="/mpesa" className="inline-flex items-center gap-2 rounded-full border hairline px-6 py-3 text-sm hover:surface transition-colors">M-PESA</Link>
-        </div>
-      </section>
-
-      {/* Strip metrics */}
-      <section className="grid grid-cols-2 md:grid-cols-4 hairline-t">
-        <Strip label="Expected profit" value={formatKES(stats.expectedProfitCents)} />
-        <Strip label="Realized profit" value={formatKES(stats.realizedProfitCents)} />
-        <Strip label="Sales" value={String(stats.salesCount)} />
-        <Strip label="Agent volume" value={formatKES(stats.agentVolumeCents)} />
-      </section>
+          <div>
+            <p className="font-bold text-sm">Restock</p>
+            <p className="text-xs text-[var(--fg-muted)]">Ongeza stock</p>
+          </div>
+        </Link>
+        <Link href="/customers"
+          className="surface border hairline rounded-2xl p-4 flex items-center gap-3 active:scale-[0.97] transition-transform">
+          <span className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[var(--green-soft)]">
+            <Users className="h-5 w-5 text-[var(--green)]" />
+          </span>
+          <div>
+            <p className="font-bold text-sm">Wateja</p>
+            <p className="text-xs text-[var(--fg-muted)]">Wateja wa mkopo</p>
+          </div>
+        </Link>
+        <Link href="/stock"
+          className="surface border hairline rounded-2xl p-4 flex items-center gap-3 active:scale-[0.97] transition-transform">
+          <span className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "var(--warn-soft)" }}>
+            <Package className="h-5 w-5" style={{ color: "var(--warn)" }} />
+          </span>
+          <div>
+            <p className="font-bold text-sm">Bidhaa</p>
+            <p className="text-xs text-[var(--fg-muted)]">Angalia stock</p>
+          </div>
+        </Link>
+      </div>
 
       {/* Alerts */}
       {(stats.pendingMpesa > 0 || stats.lowStockCount > 0) && (
-        <section className="flex flex-wrap gap-3">
+        <div className="space-y-2">
           {stats.pendingMpesa > 0 && (
-            <div className="flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="h-4 w-4" />
-              {stats.pendingMpesa} unconfirmed M-PESA payment{stats.pendingMpesa !== 1 ? "s" : ""}
-            </div>
-          )}
-          {stats.lowStockCount > 0 && (
-            <Link href="/stock" className="flex items-center gap-2 rounded-full border border-clay-500/30 bg-clay-500/5 px-4 py-2 text-sm text-clay-500 hover:bg-clay-500/10 transition-colors">
-              <AlertTriangle className="h-4 w-4" />
-              {stats.lowStockCount} low-stock item{stats.lowStockCount !== 1 ? "s" : ""}
+            <Link href="/mpesa"
+              className="flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium"
+              style={{ borderColor: "var(--warn)", background: "var(--warn-soft)", color: "var(--warn)" }}>
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              {stats.pendingMpesa} malipo ya M-PESA hayajathibitishwa
             </Link>
           )}
-        </section>
+          {stats.lowStockCount > 0 && (
+            <Link href="/stock"
+              className="flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium accent-soft">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              Bidhaa {stats.lowStockCount} zina stock chini
+            </Link>
+          )}
+        </div>
       )}
 
-      {/* Charts */}
-      <section className="grid md:grid-cols-2 gap-10">
-        <div className="space-y-4">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Revenue — 7 days</p>
+      {/* Stats strip */}
+      <div className="grid grid-cols-2 gap-2">
+        <StatCard label="Faida ya leo" value={formatKES(stats.realizedProfitCents)} />
+        <StatCard label="Agent volume" value={formatKES(stats.agentVolumeCents)} />
+      </div>
+
+      {/* Revenue chart */}
+      {sparkData.length > 0 && (
+        <div className="surface border hairline rounded-2xl p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)] mb-3">
+            Mauzo 7 siku · Revenue last 7 days
+          </p>
           <RevenueChart data={sparkData} />
         </div>
-        <div className="space-y-4">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Top products</p>
-          {topProducts.length === 0
-            ? <p className="text-sm text-muted">No sales yet.</p>
-            : (
-              <div className="hairline-t">
-                {topProducts.map((p) => (
-                  <div key={p.name} className="flex items-center justify-between hairline-b py-3">
-                    <p className="text-sm truncate max-w-[60%]">{p.name}</p>
-                    <div className="text-right">
-                      <p className="num text-sm">{formatKES(p.revenue)}</p>
-                      <p className="text-xs text-muted num">{p.units} units</p>
-                    </div>
-                  </div>
-                ))}
+      )}
+
+      {/* Top products */}
+      {topProducts.length > 0 && (
+        <div className="surface border hairline rounded-2xl p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)] mb-3">
+            Bidhaa bora · Top products
+          </p>
+          <div className="space-y-1">
+            {topProducts.map((p, i) => (
+              <div key={p.name} className="flex items-center justify-between py-2 hairline-b last:border-0">
+                <div className="flex items-center gap-3">
+                  <span className="h-6 w-6 rounded-full accent-bg text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                  <p className="text-sm font-medium truncate max-w-[160px]">{p.name}</p>
+                </div>
+                <div className="text-right">
+                  <p className="num text-sm font-bold">{formatKES(p.revenue)}</p>
+                  <p className="num text-xs text-[var(--fg-muted)]">{p.units} units</p>
+                </div>
               </div>
-            )}
+            ))}
+          </div>
         </div>
-      </section>
+      )}
     </div>
   );
 }
 
-function Strip({ label, value }: { label: string; value: string }) {
+function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="hairline-b py-6 md:py-8 md:px-6 md:[&:not(:last-child)]:hairline-r">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-muted mb-2">{label}</p>
-      <p className="display num text-2xl md:text-3xl tracking-tightest">{value}</p>
+    <div className="surface border hairline rounded-2xl px-4 py-3.5">
+      <p className="text-xs text-[var(--fg-muted)] mb-1">{label}</p>
+      <p className="num text-lg font-bold">{value}</p>
     </div>
   );
 }

@@ -4,23 +4,35 @@
 
 @layer base {
   :root {
-    --bg: #f1ebd8;
-    --bg-elev: #f8f4ea;
-    --fg: #10160f;
-    --fg-muted: #5b6862;
-    --hairline: rgba(16, 22, 15, 0.1);
-    --accent: #d4f227;
-    --accent-fg: #10160f;
+    --bg: #fff8f3;
+    --bg-elev: #ffffff;
+    --fg: #1a0f08;
+    --fg-muted: #7a5f4e;
+    --hairline: rgba(26, 15, 8, 0.1);
+    --accent: #d4450f;
+    --accent-fg: #ffffff;
+    --accent-soft: #fceee8;
+    --green: #1a7a5e;
+    --green-fg: #ffffff;
+    --green-soft: #e6f5f0;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
   }
 
   html.dark {
-    --bg: #0a0f0a;
-    --bg-elev: #10160f;
-    --fg: #f1ebd8;
-    --fg-muted: #8a958d;
-    --hairline: rgba(241, 235, 216, 0.08);
-    --accent: #d4f227;
-    --accent-fg: #0a0f0a;
+    --bg: #130a04;
+    --bg-elev: #1e120a;
+    --fg: #fff8f3;
+    --fg-muted: #a08070;
+    --hairline: rgba(255, 248, 243, 0.1);
+    --accent: #e0532a;
+    --accent-fg: #ffffff;
+    --accent-soft: #2a1208;
+    --green: #2a9d7c;
+    --green-fg: #ffffff;
+    --green-soft: #0a1f18;
+    --warn: #d97706;
+    --warn-soft: #1c1408;
   }
 
   html {
@@ -30,48 +42,47 @@
 
   body {
     @apply min-h-dvh font-sans antialiased;
-    /* subtle grain — invisible at first glance, gives surfaces texture */
-    background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.025 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   }
 
-  /* Numbers: tabular always, mono in display contexts */
-  .num,
-  table td,
-  table th {
+  .num {
     font-variant-numeric: tabular-nums;
   }
-
-  /* Editorial display — paired serif italics */
-  .display {
-    @apply font-serif tracking-tightest;
-    font-feature-settings: "ss01", "liga";
+  table td, table th {
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer utilities {
-  .hairline {
-    border-color: var(--hairline);
-  }
-  .hairline-b {
-    border-bottom: 1px solid var(--hairline);
-  }
-  .hairline-t {
-    border-top: 1px solid var(--hairline);
-  }
-  .hairline-r {
-    border-right: 1px solid var(--hairline);
-  }
-  .surface {
-    background: var(--bg-elev);
-  }
-  .text-muted {
-    color: var(--fg-muted);
-  }
-  .accent-bg {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-  .accent-fg {
-    color: var(--accent);
-  }
+  .hairline        { border-color: var(--hairline); }
+  .hairline-b      { border-bottom: 1px solid var(--hairline); }
+  .hairline-t      { border-top: 1px solid var(--hairline); }
+  .hairline-r      { border-right: 1px solid var(--hairline); }
+  .surface         { background: var(--bg-elev); }
+  .text-muted      { color: var(--fg-muted); }
+  .accent-bg       { background: var(--accent); color: var(--accent-fg); }
+  .accent-fg       { color: var(--accent); }
+  .accent-soft     { background: var(--accent-soft); color: var(--accent); }
+  .green-bg        { background: var(--green); color: var(--green-fg); }
+  .green-soft      { background: var(--green-soft); color: var(--green); }
+}
+
+/* Cart sheet slide-up */
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.slide-up { animation: slideUp 0.2s cubic-bezier(0.32, 0.72, 0, 1); }
+
+/* Product card tap pop */
+@keyframes cardPop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+.card-pop { animation: cardPop 0.16s ease-out; }
+
+/* Scanner scan line */
+@keyframes scan {
+  0%, 100% { top: 4px; }
+  50%       { top: calc(100% - 4px); }
 }
