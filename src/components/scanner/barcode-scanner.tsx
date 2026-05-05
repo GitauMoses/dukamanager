@@ -113,8 +113,8 @@ export function BarcodeScanner({ onDetected, onClose }: Props) {
             paused = false;
             rafRef.current = requestAnimationFrame(tick);
           };
-          // We expose resumeLoop via a custom event on the video element
-          vid?.addEventListener("duka:resume-scan", resumeLoop);
+          // Expose resumeLoop via a custom event on the video element
+          videoRef.current?.addEventListener("duka:resume-scan", resumeLoop);
 
         } else {
           const { BrowserMultiFormatReader } = await import("@zxing/browser");
