@@ -73,11 +73,10 @@ export function CustomerShell({ customerId }: { customerId: string }) {
         amountCents: Math.round(Number(amount) * 100),
         mpesaCode: mpesaCode || null,
       });
-      setRepayDone(true);
       setAmount("");
       setMpesaCode("");
-      // Reload fresh data immediately
-      await load();
+      setRepayDone(true);
+      await load(); // reload fresh data immediately
       setTimeout(() => setRepayDone(false), 3000);
     } catch (e) {
       setRepayError((e as Error).message ?? "Failed to record repayment");
@@ -230,6 +229,24 @@ export function CustomerShell({ customerId }: { customerId: string }) {
               >
                 Fill full balance ({formatKES(balance)})
               </button>
+              {/* Show change/overpayment */}
+              {amount && Number(amount) > 0 && (
+                (() => {
+                  const paid = Math.round(Number(amount) * 100);
+                  const diff = paid - balance;
+                  if (diff > 0) return (
+                    <p className="text-sm font-medium text-lime-700 dark:text-lime-400">
+                      Change to return: {formatKES(diff)}
+                    </p>
+                  );
+                  if (diff < 0) return (
+                    <p className="text-sm text-muted">
+                      Remaining after payment: {formatKES(Math.abs(diff))}
+                    </p>
+                  );
+                  return <p className="text-sm text-lime-700 dark:text-lime-400">✓ Exact amount</p>;
+                })()
+              )}
             </div>
 
             {/* M-PESA code */}

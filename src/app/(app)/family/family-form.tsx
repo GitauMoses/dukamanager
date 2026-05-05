@@ -12,7 +12,7 @@ import type { Product } from "@/lib/catalog";
 
 type Item = { productId: string; qty: number; unitPriceCents: number; unitCostCents: number };
 
-export function FamilyForm({ products }: { products: Product[] }) {
+export function FamilyForm({ products, onSaved }: { products: Product[]; onSaved?: () => void }) {
   const router = useRouter();
   const [consumedBy, setConsumedBy] = useState(MEMBERS[0]);
   const [customMember, setCustomMember] = useState("");
@@ -35,7 +35,7 @@ export function FamilyForm({ products }: { products: Product[] }) {
     setItems([{ productId: "", qty: 1, unitPriceCents: 0, unitCostCents: 0 }]);
     setNote("");
     setPending(false);
-    router.refresh();
+    onSaved ? onSaved() : router.refresh();
   }
 
   return (

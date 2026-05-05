@@ -57,7 +57,8 @@
       "Bash(npm uninstall *)",
       "Bash(vercel --prod --yes)",
       "Bash(vercel env *)",
-      "Bash(npx next *)"
+      "Bash(npx next *)",
+      "Bash(findstr /i \"error compiled failed type\")"
     ]
   }
 }
